@@ -1,0 +1,264 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/atkinson-hyperlegible-mono';
+
+/* Blue and red, like an editor's two-ended pencil: blue marks structure and links, red means your voice is live. */
+:root {
+  color-scheme: light;
+  --paper: #f7f8fa;
+  --sheet: #ffffff;
+  --sunk: #eef0f4;
+  --ink: #171a21;
+  --soft: #5b6270;
+  --line: #dfe2e9;
+  --blue: #2742c9;
+  --blue-fill: #2742c9;
+  --blue-wash: #e8ebfb;
+  --red: #c8371f;
+  --red-fill: #d03a21;
+  --red-wash: #fdebe7;
+  --shadow: 0 1px 2px rgb(23 26 33 / 0.05), 0 12px 32px rgb(23 26 33 / 0.14);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #101218;
+  --sheet: #171a22;
+  --sunk: #1f232d;
+  --ink: #e8eaf0;
+  --soft: #9ca3b3;
+  --line: #2c313d;
+  --blue: #a3b1ff;
+  --blue-fill: #4a60e2;
+  --blue-wash: #232a4d;
+  --red: #ff8a74;
+  --red-fill: #cf3f27;
+  --red-wash: #43201b;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px rgb(0 0 0 / 0.5);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-blue: var(--blue);
+  --color-blue-fill: var(--blue-fill);
+  --color-blue-wash: var(--blue-wash);
+  --color-red: var(--red);
+  --color-red-fill: var(--red-fill);
+  --color-red-wash: var(--red-wash);
+  --shadow-float: var(--shadow);
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button,
+  select {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--blue) 24%, transparent);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+  dialog {
+    color: inherit;
+    max-width: none;
+    max-height: none;
+  }
+  dialog::backdrop {
+    background: rgb(10 12 18 / 0.45);
+  }
+  /* iOS zooms the page when a focused field is smaller than 16px. */
+  @media (pointer: coarse) {
+    input,
+    textarea,
+    select {
+      font-size: 16px !important;
+    }
+  }
+}
+
+/* Editor and reading view share one text column, so switching between them does not move the words. */
+.cm-editor {
+  height: 100%;
+  background: transparent;
+  font-size: 17px;
+}
+.cm-editor.cm-focused {
+  outline: none;
+}
+.cm-editor .cm-scroller {
+  font-family: var(--font-sans);
+  line-height: 1.65;
+  overflow: visible;
+}
+.cm-editor .cm-content {
+  padding: 0 0 40vh;
+  caret-color: var(--blue);
+}
+.cm-editor .cm-line {
+  padding: 0;
+}
+.cm-editor .cm-cursor {
+  border-left: 2px solid var(--blue);
+}
+.cm-editor .cm-selectionBackground,
+.cm-editor.cm-focused .cm-selectionBackground {
+  background: color-mix(in srgb, var(--blue) 20%, transparent) !important;
+}
+.cm-wiki {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--blue) 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.cm-wiki-missing {
+  color: var(--soft);
+  text-decoration-style: dashed;
+}
+
+.prose-note {
+  font-size: 17px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.prose-note > * + * {
+  margin-top: 0.85em;
+}
+.prose-note :is(h1, h2, h3, h4) {
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.prose-note * + :is(h1, h2, h3, h4) {
+  margin-top: 1.5em;
+}
+.prose-note h1 {
+  font-size: 1.6em;
+}
+.prose-note h2 {
+  font-size: 1.3em;
+}
+.prose-note h3 {
+  font-size: 1.12em;
+}
+.prose-note ul {
+  list-style: disc;
+  padding-left: 1.4em;
+}
+.prose-note ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.prose-note li + li {
+  margin-top: 0.25em;
+}
+.prose-note li::marker {
+  color: var(--soft);
+}
+.prose-note li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.4em;
+}
+.prose-note a {
+  color: var(--blue);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--blue) 35%, transparent);
+  text-underline-offset: 3px;
+}
+.prose-note a.missing {
+  color: var(--soft);
+  text-decoration-style: dashed;
+}
+.prose-note blockquote {
+  padding-left: 1em;
+  border-left: 2px solid var(--line);
+  color: var(--soft);
+}
+.prose-note code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--sunk);
+  padding: 0.1em 0.3em;
+  border-radius: 4px;
+}
+.prose-note pre {
+  overflow-x: auto;
+  padding: 0.9em 1em;
+  background: var(--sunk);
+  border-radius: 8px;
+}
+.prose-note pre code {
+  padding: 0;
+  background: none;
+}
+.prose-note table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+.prose-note :is(th, td) {
+  padding: 0.35em 0.7em;
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.prose-note hr {
+  border-color: var(--line);
+}
+.prose-note img {
+  max-width: 100%;
+  border-radius: 8px;
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.sheet-in {
+  animation: sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.drawer-in {
+  animation: drawer-in 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

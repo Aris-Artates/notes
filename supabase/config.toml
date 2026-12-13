@@ -1,0 +1,7 @@
+project_id = "sotto"
+
+[functions.send-invite]
+verify_jwt = true
+
+[functions.transcribe]
+verify_jwt = true
