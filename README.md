@@ -98,20 +98,20 @@ npx supabase functions deploy send-invite
 
 If sending fails, or no email service is set, the invitation is still created and the app shows its link to copy.
 
-### 5. Whisper (optional)
+### 5. Whisper (optional, more accurate)
 
-Used where the browser has no live recognition, such as Firefox. It records, then transcribes at each pause or button tap.
+Records, then transcribes on a server at each pause or button tap. Used where the browser has no live recognition, such as Firefox. To make it the default everywhere, set `VITE_VOICE_ENGINE=whisper`. The recording and the few words before it are sent to the transcription service you choose.
 
 ```
 npx supabase secrets set WHISPER_API_KEY=...
 npx supabase functions deploy transcribe
 ```
 
-`WHISPER_URL` and `WHISPER_MODEL` point it at any OpenAI-compatible endpoint. Defaults: OpenAI, `whisper-1`.
+`WHISPER_URL` and `WHISPER_MODEL` point it at any OpenAI-compatible endpoint. Defaults: OpenAI, `whisper-1`. For Groq, use `https://api.groq.com/openai/v1/audio/transcriptions` and `whisper-large-v3`.
 
 ### 6. Put it online
 
-`npm run build`, then serve `dist/` from any static host **over HTTPS**: the microphone, offline mode and installing all require it. Set the two `VITE_` values in the host's build settings, and make sure its address is in Supabase's Redirect URLs and in `APP_URL`. On a phone, use *Add to Home Screen*; long-press the icon for **Voice note**.
+`npm run build`, then serve `dist/` from any static host **over HTTPS**: the microphone, offline mode and installing all require it. Set the `VITE_` values in the host's build settings, and make sure its address is in Supabase's Redirect URLs and in `APP_URL`. On a phone, use *Add to Home Screen*; long-press the icon for **Voice note**.
 
 ## How it works
 

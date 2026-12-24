@@ -1,5 +1,5 @@
 /**
- * Speech to text for browsers without live recognition. Keeps the API key on the server.
+ * Speech to text on a server. Keeps the API key on the server.
  *
  * Secrets: WHISPER_API_KEY, and optionally WHISPER_URL and WHISPER_MODEL for any OpenAI-compatible endpoint.
  */
@@ -26,6 +26,8 @@ Deno.serve(async (req) => {
     body.append('model', env('WHISPER_MODEL') || 'whisper-1')
     const language = String(form.get('language') ?? '')
     if (/^[a-z]{2,3}$/.test(language)) body.append('language', language)
+    const before = String(form.get('prompt') ?? '').slice(-400)
+    if (before) body.append('prompt', before)
     const res = await fetch(env('WHISPER_URL') || 'https://api.openai.com/v1/audio/transcriptions', {
       method: 'POST',
       headers: { Authorization: `Bearer ${env('WHISPER_API_KEY')}` },

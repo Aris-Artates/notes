@@ -130,10 +130,11 @@ export class SupabaseCloud implements Cloud {
     return this.rpc<string>('accept_invite', { p_token: token })
   }
 
-  async transcribe(audio: Blob, lang: string) {
+  async transcribe(audio: Blob, lang: string, before = '') {
     const form = new FormData()
     form.append('file', audio, `speech.${audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm'}`)
     form.append('language', lang.split('-')[0])
+    if (before) form.append('prompt', before)
     const { data, error } = await this.db.functions.invoke<{ text?: string }>('transcribe', { body: form })
     if (error || typeof data?.text !== 'string') throw new Error('the transcription service did not answer')
     return data.text
