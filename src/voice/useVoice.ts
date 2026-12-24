@@ -18,7 +18,8 @@ export const ENGINES: { id: EngineId; label: string; available: () => boolean; w
 /** The chosen engine, or the best one this browser and setup can run. */
 export function resolveEngine(choice: EngineId | 'auto'): EngineId {
   const usable = ENGINES.filter((e) => e.available()).map((e) => e.id)
-  return choice !== 'auto' && usable.includes(choice) ? choice : usable[0]
+  const wanted = choice === 'auto' ? import.meta.env.VITE_VOICE_ENGINE : choice
+  return usable.find((id) => id === wanted) ?? usable[0]
 }
 
 /** A saved draft has no recording attached any more. */
@@ -83,7 +84,7 @@ export function useVoice() {
       engineId === 'webspeech'
         ? webSpeech(handlers, lang)
         : engineId === 'whisper'
-          ? whisper(handlers, (audio) => cloud.transcribe!(audio, lang))
+          ? whisper(handlers, (audio) => cloud.transcribe!(audio, lang, C.mentionContext(now.current).slice(-400)))
           : demoSpeech(handlers)
     engine.current = r
     await r.start()

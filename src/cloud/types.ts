@@ -62,6 +62,6 @@ export interface Cloud {
   peekInvite(token: string): Promise<InvitePeek | null>
   acceptInvite(token: string): Promise<string>
 
-  /** Speech to text for browsers without live recognition. Absent when no endpoint is set up. */
-  transcribe?(audio: Blob, lang: string): Promise<string>
+  /** Speech to text on a server. `before` is what was just said, which helps with names and spelling. Absent when no endpoint is set up. */
+  transcribe?(audio: Blob, lang: string, before?: string): Promise<string>
 }
