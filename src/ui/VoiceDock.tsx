@@ -137,6 +137,7 @@ export function VoiceDock() {
               <Row
                 key={b.id}
                 block={b}
+                {...C.splitProvisional(draft, b)}
                 live={live}
                 recording={v.recording}
                 level={v.level}
@@ -268,6 +269,9 @@ function FormatButton({ label, hint, icon, pressed, onTap }: { label: string; hi
 
 interface RowProps {
   block: C.Block
+  sure: string
+  /** The engine may still change these words. */
+  rough: string
   live: boolean
   recording: boolean
   level: { current: number }
@@ -285,7 +289,7 @@ const LOOK: Record<C.BlockType, string> = {
   bullet: '',
 }
 
-function Row({ block, live, recording, level, editing, onEdit, onSave, onConvert, onRemove }: RowProps) {
+function Row({ block, sure, rough, live, recording, level, editing, onEdit, onSave, onConvert, onRemove }: RowProps) {
   const text = C.blockText(block)
   const waiting = block.segs.some((s) => s.pending)
   const field = useRef<HTMLTextAreaElement>(null)
@@ -321,8 +325,17 @@ function Row({ block, live, recording, level, editing, onEdit, onSave, onConvert
         ) : (
           <button type="button" disabled={!text} title={text ? 'Edit this block' : undefined} onClick={() => onEdit(true)} className="block w-full rounded text-left">
             {block.type === 'bullet' && <span className="mr-2 text-soft">•</span>}
-            {text ? <Words text={text} /> : <span className="font-normal text-soft">{waiting ? '' : EMPTY[block.type]}</span>}
-            {waiting && <span className="text-base font-normal text-soft"> transcribing…</span>}
+            {text ? (
+              <>
+                <Words text={sure} />
+                {rough && (
+                  <span className="text-soft">
+                    <Words text={rough} />
+                  </span>
+                )}
+              </>
+            ) : <span className="font-normal text-soft">{waiting ? '' : EMPTY[block.type]}</span>}
+            {waiting && !rough && <span className="text-base font-normal text-soft"> transcribing…</span>}
           </button>
         )}
       </div>

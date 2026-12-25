@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { webSpeech, whisper, type Handlers } from '../src/voice/recognizers'
+import { previewAvailable, webSpeech, whisper, type Handlers } from '../src/voice/recognizers'
 
 /** Stands in for the browser's engine, so its known quirks can be replayed. */
 class FakeSpeech {
@@ -122,7 +122,7 @@ it('restarts without a gap after a normal phrase', async () => {
 })
 
 /** A microphone whose loudness the test sets, and a recorder that only counts. */
-async function whisperRig(transcribe: () => Promise<string>) {
+async function whisperRig(transcribe: () => Promise<string>, pauseMatters?: () => boolean, live?: (h: Handlers) => ReturnType<typeof webSpeech>) {
   const mic = { level: 0 }
   const log: string[] = []
   class Recorder extends EventTarget {
@@ -153,7 +153,8 @@ async function whisperRig(transcribe: () => Promise<string>) {
   const rec = whisper({
     hear: () => {}, reserve: () => ++place, fill: (p, t) => void log.push(`${p}:${t}`), pause: () => void log.push('pause'),
     status: (s) => void log.push(s), error: (m) => void log.push(m),
-  }, transcribe)
+    pauseMatters, preview: (p, t) => void log.push(`${p}~${t}`),
+  }, transcribe, live)
   await rec.start()
   return { mic, log, rec }
 }
@@ -190,7 +191,7 @@ it('whisper: cuts long speech between words, not through one', async () => {
   let calls = 0
   const { mic, rec } = await whisperRig(async () => `${++calls}`)
   mic.level = 0.1
-  await vi.advanceTimersByTimeAsync(16_000)
+  await vi.advanceTimersByTimeAsync(21_000)
   expect(calls).toBe(0)
   mic.level = 0
   await vi.advanceTimersByTimeAsync(250)
@@ -198,4 +199,78 @@ it('whisper: cuts long speech between words, not through one', async () => {
   const stopped = rec.stop()
   await vi.advanceTimersByTimeAsync(1000)
   await stopped
+})
+it('whisper: rides over short pauses where they change nothing', async () => {
+  let matters = false
+  let calls = 0
+  const { mic, rec } = await whisperRig(async () => `${++calls}`, () => matters)
+  const say = async (quiet: number) => {
+    mic.level = 0.1
+    await vi.advanceTimersByTimeAsync(1000)
+    mic.level = 0
+    await vi.advanceTimersByTimeAsync(quiet)
+  }
+  await say(1000)
+  await say(1000)
+  expect(calls).toBe(0)
+  await say(3000)
+  expect(calls).toBe(1)
+  matters = true
+  await say(1000)
+  expect(calls).toBe(2)
+  const stopped = rec.stop()
+  await vi.advanceTimersByTimeAsync(1000)
+  await stopped
+  expect(calls).toBe(2)
+})
+
+/** A live engine the test speaks for. */
+const fakeLive = () => {
+  const live = { hear: (() => {}) as Handlers['hear'], stopped: 0 }
+  return { live, make: (h: Handlers) => ((live.hear = h.hear), { start: async () => {}, stop: async () => void live.stopped++, cut() {} }) }
+}
+it('whisper: shows a first version, then replaces it, without mixing phrases', async () => {
+  const { live, make } = fakeLive()
+  let n = 0
+  const { mic, log, rec } = await whisperRig(async () => `exact ${++n}`, undefined, make)
+  mic.level = 0.1
+  await vi.advanceTimersByTimeAsync(200)
+  live.hear('ruff', false)
+  live.hear('ruff one', false)
+  expect(log.slice(-2)).toEqual(['1~ruff', '1~ruff one'])
+  // A button tap in the middle of the live engine's phrase: later words belong to the next place.
+  rec.cut()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(log).toContain('1:exact 1')
+  live.hear('ruff one two', false)
+  expect(log.at(-1)).toBe('2~two')
+  live.hear('rough one two', true)
+  live.hear('three', false)
+  expect(log.at(-1)).toBe('2~two three')
+  const stopped = rec.stop()
+  await vi.advanceTimersByTimeAsync(1000)
+  await stopped
+  expect(live.stopped).toBe(1)
+  expect(log.slice(-2)).toEqual(['2:exact 2', 'stopped'])
+  live.hear('too late', false)
+  expect(log.at(-1)).toBe('stopped')
+})
+it('whisper: keeps the first version when the service fails or answers with nothing', async () => {
+  for (const service of [async () => '', async () => Promise.reject(new Error('limit reached'))]) {
+    const { live, make } = fakeLive()
+    const { mic, log, rec } = await whisperRig(service, undefined, make)
+    mic.level = 0.1
+    await vi.advanceTimersByTimeAsync(200)
+    live.hear('do not lose me', false)
+    const stopped = rec.stop()
+    await vi.advanceTimersByTimeAsync(2000)
+    await stopped
+    expect(log).toContain('1:do not lose me')
+  }
+})
+it('shows a first version only where recording and recognition can share the microphone', () => {
+  const on = (userAgent: string) => (vi.stubGlobal('navigator', { userAgent }), previewAvailable())
+  expect(on('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36')).toBe(true)
+  expect(on('Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36')).toBe(false)
+  expect(on('Mozilla/5.0 (Macintosh) Version/19.0 Safari/605.1.15')).toBe(false)
 })

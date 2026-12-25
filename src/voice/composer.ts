@@ -65,7 +65,7 @@ const AFTER_PAUSE: Record<BlockType, BlockType | null> = {
 
 // Scripts written without spaces count one character as one word.
 const TOKEN = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]|[^\s\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]+/gu
-const tokenStarts = (text: string) => [...text.matchAll(TOKEN)].map((m) => m.index)
+export const tokenStarts = (text: string) => [...text.matchAll(TOKEN)].map((m) => m.index)
 
 const last = (d: Draft) => d.blocks[d.blocks.length - 1]
 
@@ -141,7 +141,13 @@ export function hear(d: Draft, text: string, final: boolean, autoContinue: boole
 export const reserve = (d: Draft, autoContinue: boolean): [Draft, number] => openSeg(d, autoContinue, true)
 export const fill = (d: Draft, segId: number, text: string): Draft =>
   patchSeg(d, segId, (s) => ({ ...s, text: text.trim(), pending: false }))
+/** A quick first version of a held place. The text that fills the place replaces it. */
+export const preview = (d: Draft, segId: number, text: string): Draft =>
+  patchSeg(d, segId, (s) => (s.pending ? { ...s, text: text.trim() } : s))
 export const pause = (d: Draft): Draft => ({ ...d, paused: true })
+/** Whether a pause now would start a new block, or the file list is waiting for the words. */
+export const pauseMatters = (d: Draft, autoContinue: boolean): boolean =>
+  d.mentionOpen || (autoContinue && AFTER_PAUSE[last(d).type] !== null)
 
 /** A format button. Starts a new block, or retypes the current one if nothing is in it yet. */
 export function setType(d: Draft, type: BlockType): Draft {
@@ -235,6 +241,21 @@ export function blockText(b: Block): string {
     .replace(/\s+([,.;:!?])/g, '$1')
   return text.replace(/^\p{Ll}/u, (c) => c.toUpperCase())
 }
+
+/** Splits a block's text into what is settled and what the engine may still change. */
+export function splitProvisional(d: Draft, b: Block): { sure: string; rough: string } {
+  const text = blockText(b)
+  const at = b.segs.findIndex((s) => s.text.trim() && (s.pending || d.targets.some((t) => t.segId === s.id)))
+  if (at < 0) return { sure: text, rough: '' }
+  const sure = blockText({ ...b, segs: b.segs.slice(0, at) })
+  return text.startsWith(sure) ? { sure, rough: text.slice(sure.length) } : { sure: '', rough: text }
+}
+
+/** The draft without first versions that are still to be replaced. */
+export const settledOnly = (d: Draft): Draft => ({
+  ...d,
+  blocks: d.blocks.map((b) => ({ ...b, segs: b.segs.filter((s) => !s.pending) })),
+})
 
 export const isEmpty = (b: Block) => !b.segs.some((s) => s.pending || s.text.trim())
 export const hasContent = (d: Draft) => d.blocks.some((b) => !isEmpty(b))

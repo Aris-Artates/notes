@@ -3,5 +3,6 @@ project_id = "sotto"
 [functions.send-invite]
 verify_jwt = true
 
+# This check only knows the legacy signing key and would refuse signed-in people. The function checks the user itself.
 [functions.transcribe]
-verify_jwt = true
+verify_jwt = false

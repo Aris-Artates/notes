@@ -1,4 +1,5 @@
 /** The three ways speech becomes text. All of them drive the same handlers. */
+import { tokenStarts } from './composer'
 
 export type EngineId = 'webspeech' | 'whisper' | 'demo'
 
@@ -8,7 +9,11 @@ export interface Handlers {
   /** Batch engines: hold a place when speech starts, fill it when the text returns. */
   reserve(): number
   fill(place: number, text: string): void
+  /** Batch engines: a quick first version for a place that is not filled yet. */
+  preview?(place: number, text: string): void
   pause(): void
+  /** Whether a short pause changes the note right now. If not, a batch engine can send longer recordings. */
+  pauseMatters?(): boolean
   status(s: 'starting' | 'listening' | 'stopped'): void
   error(message: string, fatal: boolean): void
   /** Loudness in 0–1, where the engine can measure it. */
@@ -43,6 +48,13 @@ const speechCtor = (): SpeechCtor | undefined => {
 
 export const webSpeechAvailable = () => typeof window !== 'undefined' && !!speechCtor()
 export const recorderAvailable = () => typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
+
+/**
+ * Whether live recognition can run while the microphone is also being recorded. Desktop Chrome and Edge manage it.
+ * Phones and Safari give the microphone to one of the two, which would leave the recording silent.
+ */
+export const previewAvailable = () =>
+  webSpeechAvailable() && /Chrome\//.test(navigator.userAgent) && !/Android|Mobile/.test(navigator.userAgent)
 
 /** People tap stop on their last word, so keep listening this long after the tap. */
 const TAIL_MS = 500
@@ -171,40 +183,84 @@ export function webSpeech(h: Handlers, lang: string): Recognizer {
 const MIN_SPEECH_LEVEL = 0.008
 const MAX_SPEECH_LEVEL = 0.018
 const PAUSE_MS = 700
+/** Where a short pause changes nothing, wait this long: services limit how many recordings they take a day. */
+const REST_MS = 2500
 /** After this long, cut at the next short gap between words. */
-const LONG_SEGMENT_MS = 14_000
+const LONG_SEGMENT_MS = 20_000
 const GAP_MS = 150
 /** Cut here even in the middle of a word. */
 const MAX_SEGMENT_MS = 28_000
 
-/** Records short segments, cut at pauses or button taps, and sends each one to a Whisper endpoint. */
-export function whisper(h: Handlers, transcribe: (audio: Blob) => Promise<string>): Recognizer {
+/** Words the live engine has heard for one held place. `from` skips those that belong to the place before it. */
+interface Rough {
+  place: number
+  from: number
+  text: string
+}
+
+/**
+ * Records short segments, cut at pauses or button taps, and sends each one to a Whisper endpoint.
+ * `live` is a streaming engine that shows a first version meanwhile. If it fails, only the first version is missing.
+ */
+export function whisper(
+  h: Handlers,
+  transcribe: (audio: Blob) => Promise<string>,
+  live?: (h: Handlers) => Recognizer,
+): Recognizer {
   let stream: MediaStream | undefined
   let audio: AudioContext | undefined
   let timer: ReturnType<typeof setInterval> | undefined
   let queue: Promise<void> = Promise.resolve()
   let stopping: Promise<void> | undefined
-  let segment: { rec: MediaRecorder; place: number | null; startedAt: number; lastLoud: number } | undefined
+  let segment: { rec: MediaRecorder; rough: Rough | null; startedAt: number; lastLoud: number } | undefined
+  let over = false
+  /** Where the live engine's words go: the newest place, which also gets words that arrive after its recording ended. */
+  let rough: Rough | undefined
+  /** Phrases the live engine closed since that place was opened, and the one it is still changing. */
+  let closed = ''
+  let interim = ''
+  const liveEngine = live?.({
+    hear(text, final) {
+      interim = final ? '' : text
+      if (final) closed += `${text} `
+      if (!rough || over) return
+      const all = closed + interim
+      const start = tokenStarts(all)[rough.from]
+      rough.text = start === undefined ? '' : all.slice(start).trim()
+      h.preview?.(rough.place, rough.text)
+    },
+    reserve: () => 0,
+    fill: () => {},
+    pause: () => {},
+    status: () => {},
+    error: () => {},
+  })
+  const reserve = (): Rough => {
+    closed = ''
+    return (rough = { place: h.reserve(), from: tokenStarts(interim).length, text: '' })
+  }
 
   const open = () => {
     const chunks: Blob[] = []
     const rec = new MediaRecorder(stream!)
-    const mine = { rec, place: null as number | null, startedAt: Date.now(), lastLoud: 0 }
+    const mine = { rec, rough: null as Rough | null, startedAt: Date.now(), lastLoud: 0 }
     segment = mine
     rec.ondataavailable = (e) => void (e.data.size && chunks.push(e.data))
     rec.onstop = () => {
-      if (mine.place === null) return
-      const { place } = mine
+      const held = mine.rough
+      if (!held) return
       const speech = new Blob(chunks, { type: rec.mimeType })
       // One retry, so a brief network problem does not cost a phrase.
       const result = transcribe(speech).catch(() => wait(600).then(() => transcribe(speech)))
       result.catch(() => {})
       queue = queue.then(async () => {
         try {
-          h.fill(place, await result)
+          // An empty answer means it heard only noise. If the live engine heard words, keep those.
+          h.fill(held.place, (await result).trim() || held.text)
         } catch (e) {
-          h.fill(place, '')
-          h.error(`One phrase could not be transcribed: ${e instanceof Error ? e.message : 'unknown error'}`, false)
+          h.fill(held.place, held.text)
+          const why = e instanceof Error ? e.message : 'unknown error'
+          h.error(held.text ? `Kept the first version of one phrase: ${why}` : `One phrase could not be transcribed: ${why}`, false)
         }
       })
     }
@@ -244,6 +300,7 @@ export function whisper(h: Handlers, transcribe: (audio: Blob) => Promise<string
       const samples = new Float32Array(analyser.fftSize)
       let noise = MIN_SPEECH_LEVEL
       open()
+      void liveEngine?.start()
       h.status('listening')
       timer = setInterval(() => {
         analyser.getFloatTimeDomainData(samples)
@@ -254,9 +311,9 @@ export function whisper(h: Handlers, transcribe: (audio: Blob) => Promise<string
         noise += (rms - noise) * (rms < noise ? 0.1 : 0.002)
         if (rms > Math.min(MAX_SPEECH_LEVEL, Math.max(MIN_SPEECH_LEVEL, noise * 2.5))) {
           segment.lastLoud = now
-          segment.place ??= h.reserve()
+          segment.rough ??= reserve()
         }
-        if (segment.place !== null && now - segment.lastLoud > PAUSE_MS) {
+        if (segment.rough && now - segment.lastLoud > ((h.pauseMatters?.() ?? true) ? PAUSE_MS : REST_MS)) {
           next()
           h.pause()
         } else {
@@ -267,6 +324,7 @@ export function whisper(h: Handlers, transcribe: (audio: Blob) => Promise<string
     },
     stop() {
       return (stopping ??= (async () => {
+        void liveEngine?.stop()
         if (segment) await wait(TAIL_MS)
         clearInterval(timer)
         const rec = segment?.rec
@@ -277,11 +335,12 @@ export function whisper(h: Handlers, transcribe: (audio: Blob) => Promise<string
         void audio?.close()
         // Not stopped until the text is in: whoever saves the note waits for this.
         await queue
+        over = true
         h.status('stopped')
       })())
     },
     cut() {
-      if (segment && segment.place !== null) next()
+      if (segment?.rough) next()
     },
   }
 }
