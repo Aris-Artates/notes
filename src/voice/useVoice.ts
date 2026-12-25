@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cloud, local, MOCK, toast, useApp } from '../app'
 import * as C from './composer'
-import { demoSpeech, recorderAvailable, webSpeech, webSpeechAvailable, whisper, type EngineId, type Recognizer } from './recognizers'
+import { demoSpeech, previewAvailable, recorderAvailable, webSpeech, webSpeechAvailable, whisper, type EngineId, type Recognizer } from './recognizers'
 
 export const ENGINES: { id: EngineId; label: string; available: () => boolean; why: string }[] = [
   { id: 'webspeech', label: 'Live microphone', available: webSpeechAvailable, why: 'This browser has no live speech recognition.' },
@@ -22,11 +22,11 @@ export function resolveEngine(choice: EngineId | 'auto'): EngineId {
   return usable.find((id) => id === wanted) ?? usable[0]
 }
 
-/** A saved draft has no recording attached any more. */
+/** A saved draft has no recording attached any more, so a first version is all there will be of its last words. */
 function reopen(saved: C.Draft | null): C.Draft {
   if (!saved?.blocks?.length) return C.emptyDraft()
   const settled = C.cancelMention({ ...saved, targets: [], heard: 0, paused: true })
-  return { ...settled, blocks: settled.blocks.map((b) => ({ ...b, segs: b.segs.filter((s) => !s.pending) })) }
+  return { ...settled, blocks: settled.blocks.map((b) => ({ ...b, segs: b.segs.filter((s) => !s.pending || s.text).map((s) => ({ ...s, pending: false })) })) }
 }
 
 export type VoiceStatus = 'idle' | 'starting' | 'listening' | 'stopping'
@@ -69,7 +69,9 @@ export function useVoice() {
         return place
       },
       fill: (place: number, text: string) => update((d) => C.fill(d, place, text)),
+      preview: (place: number, text: string) => update((d) => C.preview(d, place, text)),
       pause: () => update(C.pause),
+      pauseMatters: () => C.pauseMatters(now.current, auto.current),
       status: (s: 'starting' | 'listening' | 'stopped') => {
         if (s !== 'stopped') return setStatus((was) => (was === 'stopping' ? was : s))
         engine.current = null
@@ -84,7 +86,12 @@ export function useVoice() {
       engineId === 'webspeech'
         ? webSpeech(handlers, lang)
         : engineId === 'whisper'
-          ? whisper(handlers, (audio) => cloud.transcribe!(audio, lang, C.mentionContext(now.current).slice(-400)))
+          ? whisper(
+              handlers,
+              // Only settled text: a first version's mistakes would lead the service to repeat them.
+              (audio) => cloud.transcribe!(audio, lang, C.mentionContext(C.settledOnly(now.current)).slice(-400)),
+              previewAvailable() ? (h) => webSpeech(h, lang) : undefined,
+            )
           : demoSpeech(handlers)
     engine.current = r
     await r.start()

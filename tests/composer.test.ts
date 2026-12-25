@@ -75,3 +75,25 @@ describe('voice composer', () => {
     expect(C.toMarkdown(run(say('- not a list', true)))).toBe('\\- not a list')
   })
 })
+
+it('knows when a pause changes the note', () => {
+  expect(C.pauseMatters(C.emptyDraft('bullet'), true)).toBe(true)
+  expect(C.pauseMatters(C.emptyDraft('bullet'), false)).toBe(false)
+  expect(C.pauseMatters(C.emptyDraft(), true)).toBe(false)
+  expect(C.pauseMatters(C.openMention(C.emptyDraft()), false)).toBe(true)
+})
+
+it('marks a first version as provisional until the final text replaces it', () => {
+  let [d, a] = C.reserve(C.emptyDraft(), true)
+  d = C.fill(d, a, 'Settled words.')
+  let b: number
+  ;[d, b] = C.reserve(d, true)
+  d = C.preview(d, b, 'ruff words')
+  expect(C.splitProvisional(d, d.blocks[0])).toEqual({ sure: 'Settled words.', rough: ' ruff words' })
+  expect(C.mentionContext(C.settledOnly(d))).toBe('Settled words.')
+  d = C.fill(d, b, 'rough words')
+  d = C.preview(d, b, 'late guess')
+  expect(C.splitProvisional(d, d.blocks[0])).toEqual({ sure: 'Settled words. rough words', rough: '' })
+  d = C.hear(d, 'still talking', false, true)
+  expect(C.splitProvisional(d, d.blocks[0]).rough).toBe(' still talking')
+})

@@ -100,7 +100,7 @@ If sending fails, or no email service is set, the invitation is still created an
 
 ### 5. Whisper (optional, more accurate)
 
-Records, then transcribes on a server at each pause or button tap. Used where the browser has no live recognition, such as Firefox. To make it the default everywhere, set `VITE_VOICE_ENGINE=whisper`. The recording and the few words before it are sent to the transcription service you choose.
+Records, then transcribes on a server at a pause, a button tap, or after about 20 seconds of speech. Used where the browser has no live recognition, such as Firefox. To make it the default everywhere, set `VITE_VOICE_ENGINE=whisper`. On desktop Chrome and Edge, the browser's own recognition shows a first version in grey while you speak, and the server's text replaces it; elsewhere the text appears once it is transcribed. That first version uses the browser's speech service, so there the audio goes to it as well. The recording and the few words before it are sent to the transcription service you choose.
 
 ```
 npx supabase secrets set WHISPER_API_KEY=...
