@@ -4,7 +4,7 @@
  * Secrets: WHISPER_API_KEY, and optionally WHISPER_URL and WHISPER_MODEL for any OpenAI-compatible endpoint.
  */
 import { createClient } from 'npm:@supabase/supabase-js@2'
-import { cors, json } from '../_shared/http.ts'
+import { cors, json, publicKey } from '../_shared/http.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 const MAX_BYTES = 10 * 1024 * 1024
@@ -12,7 +12,7 @@ const MAX_BYTES = 10 * 1024 * 1024
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
-    const db = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'))
+    const db = createClient(env('SUPABASE_URL'), publicKey())
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
     const { data, error } = await db.auth.getUser(jwt)
     if (error || !data.user) return json({ error: 'Sign in first' }, 401)

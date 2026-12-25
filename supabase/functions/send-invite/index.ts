@@ -9,7 +9,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import nodemailer from 'npm:nodemailer@7'
 import { compose, gmailRaw, type InviteEmail } from '../_shared/email.ts'
-import { cors, json } from '../_shared/http.ts'
+import { cors, json, publicKey } from '../_shared/http.ts'
 
 const env = (k: string) => Deno.env.get(k) ?? ''
 
@@ -57,7 +57,7 @@ Deno.serve(async (req) => {
   try {
     const { spaceId, email, role, message } = await req.json()
     // Runs as the caller, so create_invite itself checks that they own the group.
-    const db = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), {
+    const db = createClient(env('SUPABASE_URL'), publicKey(), {
       global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
     })
     const { data, error } = await db.rpc('create_invite', { p_space: spaceId, p_email: email, p_role: role })
