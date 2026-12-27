@@ -1,6 +1,26 @@
-import { ChevronDown } from 'lucide-react'
-import { GUIDE } from '../guide'
-import { Modal } from './kit'
+import { ChevronDown, Play, Square } from 'lucide-react'
+import { useState } from 'react'
+import { GUIDE, type GuideTopic } from '../guide'
+import { Button, Modal } from './kit'
+
+/** The GIF, or all its steps in one still picture for people who turned animations off, with a button to play it. */
+function Picture({ topic }: { topic: GuideTopic }) {
+  const [play, setPlay] = useState(false)
+  return (
+    <>
+      <picture>
+        {!play && <source srcSet={`/guide/${topic.id}.png`} media="(prefers-reduced-motion: reduce)" />}
+        <img src={`/guide/${topic.id}.gif`} alt={`Animation: ${topic.steps.join(' ')}`} loading="lazy" width={800} height={500} className="h-auto w-full rounded-lg border border-line" />
+      </picture>
+      <div className="mt-3 hidden motion-reduce:block">
+        <Button onClick={() => setPlay(!play)}>
+          {play ? <Square size={16} /> : <Play size={16} />}
+          {play ? 'Show still picture' : 'Play animation'}
+        </Button>
+      </div>
+    </>
+  )
+}
 
 export function GuideModal({ onClose }: { onClose: () => void }) {
   return (
@@ -14,10 +34,7 @@ export function GuideModal({ onClose }: { onClose: () => void }) {
               <ChevronDown size={18} className="shrink-0 text-soft group-open:rotate-180" />
             </summary>
             <div className="pb-5">
-              <picture>
-                <source srcSet={`/guide/${t.id}.png`} media="(prefers-reduced-motion: reduce)" />
-                <img src={`/guide/${t.id}.gif`} alt={`Animation: ${t.steps.join(' ')}`} loading="lazy" width={800} height={500} className="h-auto w-full rounded-lg border border-line" />
-              </picture>
+              <Picture topic={t} />
               <ol className="mt-3 list-decimal space-y-1 pl-5">
                 {t.steps.map((s) => (
                   <li key={s}>{s}</li>
