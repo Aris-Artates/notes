@@ -35,6 +35,7 @@ Deno.serve(async (req) => {
     })
     if (!res.ok) {
       console.error('whisper', res.status, await res.text())
+      if (res.status === 429) return json({ error: 'The transcription limit is used up for now. Try again later.' }, 429)
       return json({ error: 'The transcription service refused the audio' }, 502)
     }
     const { text } = await res.json()

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cloud, local, MOCK, toast, useApp } from '../app'
 import * as C from './composer'
-import { demoSpeech, previewAvailable, recorderAvailable, webSpeech, webSpeechAvailable, whisper, type EngineId, type Recognizer } from './recognizers'
+import { demoSpeech, pickEngine, previewAvailable, recorderAvailable, webSpeech, webSpeechAvailable, whisper, type EngineId, type Recognizer } from './recognizers'
 
 export const ENGINES: { id: EngineId; label: string; available: () => boolean; why: string }[] = [
   { id: 'webspeech', label: 'Live microphone', available: webSpeechAvailable, why: 'This browser has no live speech recognition.' },
@@ -16,11 +16,8 @@ export const ENGINES: { id: EngineId; label: string; available: () => boolean; w
 ]
 
 /** The chosen engine, or the best one this browser and setup can run. */
-export function resolveEngine(choice: EngineId | 'auto'): EngineId {
-  const usable = ENGINES.filter((e) => e.available()).map((e) => e.id)
-  const wanted = choice === 'auto' ? import.meta.env.VITE_VOICE_ENGINE : choice
-  return usable.find((id) => id === wanted) ?? usable[0]
-}
+export const resolveEngine = (choice: EngineId | 'auto', signedIn: boolean): EngineId =>
+  pickEngine(choice, ENGINES.filter((e) => e.available()).map((e) => e.id), signedIn, import.meta.env.VITE_VOICE_ENGINE)
 
 /** A saved draft has no recording attached any more, so a first version is all there will be of its last words. */
 function reopen(saved: C.Draft | null): C.Draft {
@@ -33,7 +30,9 @@ export type VoiceStatus = 'idle' | 'starting' | 'listening' | 'stopping'
 
 export function useVoice() {
   const settings = useApp((s) => s.settings)
-  const engineId = resolveEngine(settings.engine)
+  const signedIn = useApp((s) => !!s.user)
+  const engineId = resolveEngine(settings.engine, signedIn)
+  const needsSignIn = engineId === 'whisper' && !signedIn
   const [draft, setDraft] = useState(() => reopen(local.get<C.Draft | null>('voice-draft', null)))
   const [status, setStatus] = useState<VoiceStatus>('idle')
   const [error, setError] = useState<string>()
@@ -55,7 +54,8 @@ export function useVoice() {
   }, [draft])
 
   const start = useCallback(async () => {
-    if (engine.current) return
+    // Recording now would only lose the words: the server refuses audio from people who are not signed in.
+    if (engine.current || needsSignIn) return
     setError(undefined)
     const handlers = {
       hear: (text: string, final: boolean, more?: boolean) => {
@@ -95,7 +95,7 @@ export function useVoice() {
           : demoSpeech(handlers)
     engine.current = r
     await r.start()
-  }, [engineId, settings, update])
+  }, [engineId, needsSignIn, settings, update])
 
   const stop = useCallback(async () => {
     const r = engine.current
@@ -131,6 +131,7 @@ export function useVoice() {
     status,
     recording,
     error,
+    needsSignIn,
     engineId,
     level,
     start,

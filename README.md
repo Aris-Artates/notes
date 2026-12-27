@@ -2,6 +2,8 @@
 
 A local-first Markdown notes app with sync, shared groups, and a voice composer that turns speech into titles, headers, paragraphs, bullets and links. It runs on desktop and phones as a web app you can install.
 
+**New here? See [How to use Sotto](docs/guide.md)**, with a short animation for each task. The app shows the same guide under the question mark next to Settings.
+
 ## Try it now (no accounts, no keys)
 
 Needs Node 22.12 or newer.
@@ -100,7 +102,7 @@ If sending fails, or no email service is set, the invitation is still created an
 
 ### 5. Whisper (optional, more accurate)
 
-Records, then transcribes on a server at a pause, a button tap, or after about 20 seconds of speech. Used where the browser has no live recognition, such as Firefox. To make it the default everywhere, set `VITE_VOICE_ENGINE=whisper`. On desktop Chrome and Edge, the browser's own recognition shows a first version in grey while you speak, and the server's text replaces it; elsewhere the text appears once it is transcribed. That first version uses the browser's speech service, so there the audio goes to it as well. The recording and the few words before it are sent to the transcription service you choose.
+Records, then transcribes on a server at a pause, a button tap, or after about 20 seconds of speech. Used where the browser has no live recognition, such as Firefox. To make it the default everywhere, set `VITE_VOICE_ENGINE=whisper`. On desktop Chrome and Edge, the browser's own recognition shows a first version in grey while you speak, and the server's text replaces it; elsewhere the text appears once it is transcribed. That first version uses the browser's speech service, so there the audio goes to it as well. Whisper is for signed-in people: signed out, the app uses the browser's recognition, or asks the person to sign in where there is none. The recording and the few words before it are sent to the transcription service you choose.
 
 ```
 npx supabase secrets set WHISPER_API_KEY=...

@@ -1,6 +1,6 @@
 import {
   Check, ChevronDown, ChevronRight, CloudOff, Cloud as CloudIcon, FilePlus, Folder, FolderPlus, Laptop, Lock, MoreHorizontal, PanelLeftClose,
-  Plus, RefreshCw, Search, Settings as Cog, Trash2, TriangleAlert, Upload, UserPlus, Users,
+  Plus, RefreshCw, Search, CircleHelp, Settings as Cog, Trash2, TriangleAlert, Upload, UserPlus, Users,
 } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import {
@@ -312,6 +312,9 @@ function SyncBar() {
             {sync.status === 'offline' ? <CloudOff size={17} /> : sync.status === 'syncing' ? <CloudIcon size={17} /> : <RefreshCw size={16} />}
           </IconButton>
         )}
+        <IconButton label="How to use Sotto" onClick={() => openModal({ kind: 'guide' })}>
+          <CircleHelp size={17} />
+        </IconButton>
         <IconButton label="Settings" onClick={() => openModal({ kind: 'settings' })}>
           <Cog size={17} />
         </IconButton>

@@ -74,6 +74,7 @@ const defaults: Settings = {
 
 export type Modal =
   | { kind: 'settings' }
+  | { kind: 'guide' }
   | { kind: 'signin' }
   | { kind: 'signout' }
   | { kind: 'join'; token: string }

@@ -121,6 +121,14 @@ export function VoiceDock() {
       </header>
 
       <div className="min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 pb-3">
+        {v.needsSignIn && (
+          <div className="mb-3 rounded-lg bg-blue-wash px-3 py-2.5">
+            <p>Sign in to use Whisper. It turns speech into text on the server, for signed-in people only.</p>
+            <Button kind="primary" className="mt-2" onClick={() => openModal({ kind: 'signin' })}>
+              Sign in
+            </Button>
+          </div>
+        )}
         {v.error && (
           <div role="alert" className="mb-3 rounded-lg bg-red-wash px-3 py-2.5">
             {v.error}{' '}
@@ -221,7 +229,7 @@ export function VoiceDock() {
         <button
           type="button"
           aria-label={v.recording ? 'Pause recording' : 'Resume recording'}
-          disabled={v.status === 'stopping' || busy}
+          disabled={v.status === 'stopping' || busy || v.needsSignIn}
           onClick={() => void (v.recording ? v.stop() : v.start())}
           className={cx(
             'grid size-16 place-items-center rounded-full transition-colors disabled:opacity-60',

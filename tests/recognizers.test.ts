@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
-import { previewAvailable, webSpeech, whisper, type Handlers } from '../src/voice/recognizers'
+import { pickEngine, previewAvailable, webSpeech, whisper, type Handlers } from '../src/voice/recognizers'
 
 /** Stands in for the browser's engine, so its known quirks can be replayed. */
 class FakeSpeech {
@@ -273,4 +273,13 @@ it('shows a first version only where recording and recognition can share the mic
   expect(on('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36')).toBe(true)
   expect(on('Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile Safari/537.36')).toBe(false)
   expect(on('Mozilla/5.0 (Macintosh) Version/19.0 Safari/605.1.15')).toBe(false)
+})
+it('picks an engine that will work: Whisper needs an account', () => {
+  const all = ['webspeech', 'whisper', 'demo'] as const
+  expect(pickEngine('auto', [...all], true, 'whisper')).toBe('whisper')
+  expect(pickEngine('auto', [...all], false, 'whisper')).toBe('webspeech')
+  // Firefox has no recognition of its own. Asking to sign in beats typing demo text into someone's note.
+  expect(pickEngine('auto', ['whisper', 'demo'], false, 'whisper')).toBe('whisper')
+  expect(pickEngine('whisper', [...all], false)).toBe('whisper')
+  expect(pickEngine('webspeech', ['whisper', 'demo'], true, 'whisper')).toBe('whisper')
 })

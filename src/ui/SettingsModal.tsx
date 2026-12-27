@@ -26,7 +26,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { user, devices, sync, settings, folder } = useApp()
   const [name, setName] = useState(settings.deviceName)
   const langs = [...new Set([settings.lang, ...LANGS])]
-  const current = resolveEngine(settings.engine)
+  const current = resolveEngine(settings.engine, !!user)
 
   return (
     <Modal title="Settings" onClose={onClose}>

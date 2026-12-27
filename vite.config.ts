@@ -25,7 +25,13 @@ export default defineConfig({
         ],
         shortcuts: [{ name: 'Voice note', url: '/?voice=new' }],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: '/index.html' },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The guide's pictures are large, so a device keeps only the ones it has shown.
+        globIgnores: ['guide/**'],
+        runtimeCaching: [{ urlPattern: /\/guide\/[\w-]+\.(gif|png)$/, handler: 'StaleWhileRevalidate', options: { cacheName: 'guide' } }],
+        navigateFallback: '/index.html',
+      },
     }),
   ],
 })

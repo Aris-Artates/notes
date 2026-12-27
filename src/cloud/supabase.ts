@@ -135,8 +135,13 @@ export class SupabaseCloud implements Cloud {
     form.append('file', audio, `speech.${audio.type.includes('mp4') ? 'mp4' : audio.type.includes('ogg') ? 'ogg' : 'webm'}`)
     form.append('language', lang.split('-')[0])
     if (before) form.append('prompt', before)
-    const { data, error } = await this.db.functions.invoke<{ text?: string }>('transcribe', { body: form })
-    if (error || typeof data?.text !== 'string') throw new Error('the transcription service did not answer')
+    const { data, error } = await this.db.functions.invoke<{ text?: string }>('transcribe', { body: form, timeout: 25_000 })
+    if (error) {
+      // The function explains a refusal in the reply's body.
+      const reply = error.context instanceof Response ? await error.context.json().catch(() => null) : null
+      throw new Error(typeof reply?.error === 'string' ? reply.error : 'the transcription service did not answer')
+    }
+    if (typeof data?.text !== 'string') throw new Error('the transcription service did not answer')
     return data.text
   }
 }

@@ -56,6 +56,13 @@ export const recorderAvailable = () => typeof MediaRecorder !== 'undefined' && !
 export const previewAvailable = () =>
   webSpeechAvailable() && /Chrome\//.test(navigator.userAgent) && !/Android|Mobile/.test(navigator.userAgent)
 
+/** Whisper runs on the server for signed-in people only, so signed out the browser's own recognition is the better default. */
+export function pickEngine(choice: EngineId | 'auto', usable: EngineId[], signedIn: boolean, preferred?: string): EngineId {
+  if (choice !== 'auto' && usable.includes(choice)) return choice
+  if (!signedIn && usable.includes('webspeech')) return 'webspeech'
+  return usable.find((id) => id === preferred) ?? usable[0]
+}
+
 /** People tap stop on their last word, so keep listening this long after the tap. */
 const TAIL_MS = 500
 /** How long the browser's service may take to confirm the last words. */
@@ -249,7 +256,7 @@ export function whisper(
     rec.onstop = () => {
       const held = mine.rough
       if (!held) return
-      const speech = new Blob(chunks, { type: rec.mimeType })
+      const speech = new Blob(chunks, { type: rec.mimeType || chunks[0]?.type }) // Firefox names the type only on the data
       // One retry, so a brief network problem does not cost a phrase.
       const result = transcribe(speech).catch(() => wait(600).then(() => transcribe(speech)))
       result.catch(() => {})

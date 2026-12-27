@@ -7,6 +7,7 @@ import { LinksPane } from './LinksPane'
 import { DeleteModal, HistoryModal, MoveModal, NewFolderModal, TrashModal } from './NoteModals'
 import { NoteView } from './NoteView'
 import { SearchPane } from './SearchPane'
+import { GuideModal } from './GuideModal'
 import { OutboxModal, SettingsModal, SignInModal, SignOutModal } from './SettingsModal'
 import { Sidebar } from './Sidebar'
 import { openVoice, VoiceDock } from './VoiceDock'
@@ -253,6 +254,8 @@ function Modals() {
   switch (modal.kind) {
     case 'settings':
       return <SettingsModal onClose={close} />
+    case 'guide':
+      return <GuideModal onClose={close} />
     case 'signin':
       return <SignInModal onClose={close} />
     case 'signout':
