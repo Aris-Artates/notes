@@ -40,6 +40,7 @@ export const GUIDE: GuideTopic[] = [
     notes: [
       'Whisper needs an account, so sign in first. If the list already says Whisper, there is nothing to change.',
       'Your recording goes to the server and its transcription service. In Chrome and Edge, the grey words also use the browser’s own speech service.',
+      'Each person gets 20 Whisper requests a day. A long recording uses about one every 25 seconds. After that, Chrome and Edge go on with the browser’s own voice typing.',
       'If Whisper is greyed out, it is not set up on this site.',
     ],
   },

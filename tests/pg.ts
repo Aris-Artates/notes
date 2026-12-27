@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { PGlite } from '@electric-sql/pglite'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -15,7 +15,7 @@ const STUB = `
 export async function freshDatabase() {
   const pg = await PGlite.create()
   await pg.exec(STUB)
-  await pg.exec(readFileSync('supabase/migrations/0001_sotto.sql', 'utf8'))
+  for (const file of readdirSync('supabase/migrations').sort()) await pg.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'))
   return pg
 }
 

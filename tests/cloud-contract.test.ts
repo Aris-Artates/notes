@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { DEMO_ACCOUNTS, MockCloud } from '../src/cloud/mock'
 import { SupabaseCloud } from '../src/cloud/supabase'
 import type { Cloud, Outgoing } from '../src/cloud/types'
+import { LimitReached } from '../src/cloud/types'
 import { clientFor, freshDatabase } from './pg'
 
 const [ALEX, PRIYA, SAM] = DEMO_ACCOUNTS
@@ -218,12 +219,38 @@ describe('direct table access', () => {
     const count = (c: unknown, t: string) => (c as Raw).sql(`select count(*)::int as n from public.${t}`)
     expect((await count(alex, 'spaces'))[0].n).toBe(1)
     expect((await count(alex, 'memberships'))[0].n).toBe(1)
-    for (const t of ['notes', 'note_revisions', 'invites', 'profiles', 'devices', 'access_rules']) {
+    for (const t of ['notes', 'note_revisions', 'invites', 'profiles', 'devices', 'access_rules', 'whisper_usage']) {
       await expect(count(alex, t)).rejects.toThrow(/permission denied/)
     }
     await expect((alex as unknown as Raw).sql(`update public.memberships set role = 'owner'`)).rejects.toThrow(/permission denied/)
     await expect(count(clientFor(pg, null), 'spaces')).rejects.toThrow(/permission denied/)
     const { error } = await clientFor(pg, null).rpc('hello', { p_device: 'x', p_name: 'x', p_platform: 'x' })
     expect(error!.message).toMatch(/permission denied/)
+  })
+})
+
+describe('daily Whisper limit', () => {
+  it('gives each person 20 requests a day, counted separately, and starts again the next day', async () => {
+    const pg = await freshDatabase()
+    for (const u of DEMO_ACCOUNTS) await pg.query('insert into auth.users (id, email) values ($1, $2)', [u.id, u.email])
+    const use = async (u: typeof ALEX | null) => (await clientFor(pg, u).rpc('use_whisper', {})).data
+    for (let i = 0; i < 20; i++) expect(await use(ALEX)).toBe(true)
+    expect(await use(ALEX)).toBe(false)
+    expect(await use(ALEX)).toBe(false)
+    expect(await use(PRIYA)).toBe(true)
+    await pg.query('update public.whisper_usage set day = day - 1')
+    expect(await use(ALEX)).toBe(true)
+    const { rows } = await pg.query<{ used: number }>('select used from public.whisper_usage where user_id = $1', [ALEX.id])
+    expect(rows).toEqual([{ used: 1 }])
+  })
+  it('is closed to people who are not signed in', async () => {
+    const { error } = await clientFor(await freshDatabase(), null).rpc('use_whisper', {})
+    expect(error!.message).toMatch(/permission denied/)
+  })
+  it('tells the app when the limit is reached', async () => {
+    const reply = { error: 'x', code: 'daily_limit' }
+    const invoke = async () => ({ data: null, error: { context: new Response(JSON.stringify(reply), { status: 429 }) } })
+    const c = new SupabaseCloud({ functions: { invoke } } as never)
+    await expect(c.transcribe(new Blob(['a']), 'en-US')).rejects.toThrow(LimitReached)
   })
 })

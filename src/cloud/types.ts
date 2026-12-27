@@ -1,5 +1,8 @@
 import type { Contact, Device, RemoteNote, Revision, Space, User } from '../core/types'
 
+/** This person's daily transcription requests are used up, so trying again now is pointless. */
+export class LimitReached extends Error {}
+
 export interface Hello {
   /** This device was removed from the account on another device. */
   revoked: boolean

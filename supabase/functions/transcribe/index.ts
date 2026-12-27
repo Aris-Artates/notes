@@ -12,14 +12,18 @@ const MAX_BYTES = 10 * 1024 * 1024
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   try {
-    const db = createClient(env('SUPABASE_URL'), publicKey())
     const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '')
+    const db = createClient(env('SUPABASE_URL'), publicKey(), { global: { headers: { Authorization: `Bearer ${jwt}` } } })
     const { data, error } = await db.auth.getUser(jwt)
     if (error || !data.user) return json({ error: 'Sign in first' }, 401)
 
     const form = await req.formData()
     const file = form.get('file')
     if (!(file instanceof File) || file.size > MAX_BYTES) return json({ error: 'Send one audio file under 10 MB' }, 400)
+
+    const { data: allowed, error: uncounted } = await db.rpc('use_whisper')
+    if (uncounted) throw uncounted
+    if (!allowed) return json({ error: 'You have used all your Whisper requests for today.', code: 'daily_limit' }, 429)
 
     const body = new FormData()
     body.append('file', file, file.name)

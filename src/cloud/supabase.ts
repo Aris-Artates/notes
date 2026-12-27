@@ -1,6 +1,6 @@
 import type { SupabaseClient, User as AuthUser } from '@supabase/supabase-js'
 import type { RemoteNote, Revision, User } from '../core/types'
-import type { Cloud, Hello, InvitePeek, InviteResult, Outgoing, PushResult } from './types'
+import { LimitReached, type Cloud, type Hello, type InvitePeek, type InviteResult, type Outgoing, type PushResult } from './types'
 
 const toUser = (u: AuthUser | null | undefined): User | null =>
   u
@@ -139,6 +139,12 @@ export class SupabaseCloud implements Cloud {
     if (error) {
       // The function explains a refusal in the reply's body.
       const reply = error.context instanceof Response ? await error.context.json().catch(() => null) : null
+      if (reply?.code === 'daily_limit') {
+        const reset = new Date()
+        reset.setUTCHours(24, 0, 0, 0)
+        const time = reset.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+        throw new LimitReached(`You have used all your Whisper requests for today. You get new ones at ${time}.`)
+      }
       throw new Error(typeof reply?.error === 'string' ? reply.error : 'the transcription service did not answer')
     }
     if (typeof data?.text !== 'string') throw new Error('the transcription service did not answer')

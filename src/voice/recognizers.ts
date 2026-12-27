@@ -1,4 +1,5 @@
 /** The three ways speech becomes text. All of them drive the same handlers. */
+import { LimitReached } from '../cloud/types'
 import { tokenStarts } from './composer'
 
 export type EngineId = 'webspeech' | 'whisper' | 'demo'
@@ -221,6 +222,9 @@ export function whisper(
   let stopping: Promise<void> | undefined
   let segment: { rec: MediaRecorder; rough: Rough | null; startedAt: number; lastLoud: number } | undefined
   let over = false
+  /** Set once the service says this person's requests for today are used up. Nothing more is sent after that. */
+  let limit: LimitReached | undefined
+  let toldLimit = false
   /** Where the live engine's words go: the newest place, which also gets words that arrive after its recording ended. */
   let rough: Rough | undefined
   /** Phrases the live engine closed since that place was opened, and the one it is still changing. */
@@ -258,7 +262,16 @@ export function whisper(
       if (!held) return
       const speech = new Blob(chunks, { type: rec.mimeType || chunks[0]?.type }) // Firefox names the type only on the data
       // One retry, so a brief network problem does not cost a phrase.
-      const result = transcribe(speech).catch(() => wait(600).then(() => transcribe(speech)))
+      const send = async () => {
+        if (limit) throw limit
+        try {
+          return await transcribe(speech)
+        } catch (e) {
+          if (e instanceof LimitReached) limit = e
+          throw e
+        }
+      }
+      const result = send().catch(() => wait(600).then(send))
       result.catch(() => {})
       queue = queue.then(async () => {
         try {
@@ -266,6 +279,14 @@ export function whisper(
           h.fill(held.place, (await result).trim() || held.text)
         } catch (e) {
           h.fill(held.place, held.text)
+          if (e instanceof LimitReached) {
+            if (toldLimit) return
+            toldLimit = true
+            // Without a live engine, anything said from here on would be lost, so stop listening.
+            if (!liveEngine) void recognizer.stop()
+            h.error(liveEngine ? `${e.message} Until then, Sotto uses your browser’s voice typing.` : `One phrase could not be transcribed. ${e.message}`, !liveEngine)
+            return
+          }
           const why = e instanceof Error ? e.message : 'unknown error'
           h.error(held.text ? `Kept the first version of one phrase: ${why}` : `One phrase could not be transcribed: ${why}`, false)
         }
@@ -284,7 +305,7 @@ export function whisper(
     if (old?.rec.state === 'recording') old.rec.stop()
   }
 
-  return {
+  const recognizer: Recognizer = {
     async start() {
       h.status('starting')
       try {
@@ -350,6 +371,7 @@ export function whisper(
       if (segment?.rough) next()
     },
   }
+  return recognizer
 }
 
 const SCRIPT = [

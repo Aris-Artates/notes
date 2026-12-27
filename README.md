@@ -109,6 +109,8 @@ npx supabase secrets set WHISPER_API_KEY=...
 npx supabase functions deploy transcribe
 ```
 
+Each person gets 20 requests a day, counted by `use_whisper()` in the database, so apply the migrations before you deploy the function. A recording uses one request for each piece of up to 28 seconds.
+
 `WHISPER_URL` and `WHISPER_MODEL` point it at any OpenAI-compatible endpoint. Defaults: OpenAI, `whisper-1`. For Groq, use `https://api.groq.com/openai/v1/audio/transcriptions` and `whisper-large-v3`.
 
 ### 6. Put it online

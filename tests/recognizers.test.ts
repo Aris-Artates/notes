@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { LimitReached } from '../src/cloud/types'
 import { pickEngine, previewAvailable, webSpeech, whisper, type Handlers } from '../src/voice/recognizers'
 
 /** Stands in for the browser's engine, so its known quirks can be replayed. */
@@ -266,6 +267,28 @@ it('whisper: keeps the first version when the service fails or answers with noth
     await vi.advanceTimersByTimeAsync(2000)
     await stopped
     expect(log).toContain('1:do not lose me')
+  }
+})
+it('whisper: sends nothing more once the daily limit is reached', async () => {
+  for (const withLive of [true, false]) {
+    const { live, make } = fakeLive()
+    let calls = 0
+    const { mic, log, rec } = await whisperRig(async () => (calls++, Promise.reject(new LimitReached('Used up.'))), undefined, withLive ? make : undefined)
+    for (const words of ['first', 'second']) {
+      mic.level = 0.1
+      await vi.advanceTimersByTimeAsync(500)
+      live.hear(words, true)
+      mic.level = 0
+      await vi.advanceTimersByTimeAsync(3000)
+    }
+    expect(calls).toBe(1)
+    expect(log.filter((l) => l.includes('Used up.'))).toHaveLength(1)
+    // With a live engine its words are kept and it goes on. Without one, it stops before more is lost.
+    if (withLive) expect(log).toEqual(expect.arrayContaining(['1:first', '2:second']))
+    expect(log.includes('stopped')).toBe(!withLive)
+    const stopped = rec.stop()
+    await vi.advanceTimersByTimeAsync(1000)
+    await stopped
   }
 })
 it('shows a first version only where recording and recognition can share the microphone', () => {
