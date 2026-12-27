@@ -343,6 +343,11 @@ export function SignInModal({ onClose }: { onClose: () => void }) {
           Continue with Google
         </Button>
       )}
+      <p className="mt-4 text-sm">
+        <a href="/privacy.html" target="_blank" rel="noopener" className="text-blue underline">
+          Privacy policy
+        </a>
+      </p>
     </Modal>
   )
 }
